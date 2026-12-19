@@ -20,15 +20,17 @@ def test_builds_valid_archive(tmp_path: Path) -> None:
     assert run(tmp_path) == 0
     archive = tmp_path / "lallite-skill-0.1.0.zip"
     assert archive.exists()
-    assert archive.stat().st_size <= pkg.MAX_ARCHIVE_BYTES
+    assert archive.stat().st_size <= pkg.MAX_TEXT_BYTES
     with zipfile.ZipFile(archive) as zf:
         names = sorted(zf.namelist())
     assert names == sorted([
         "lallite/SKILL.md",
+        "lallite/references/companion-setup.md",
         "lallite/references/memory-workflows.md",
         "lallite/references/privacy.md",
         "lallite/references/project-context.md",
         "lallite/references/research-workflow.md",
+        "lallite/references/troubleshooting.md",
     ])
     assert pkg.verify(SKILL_DIR, archive) == []
 
@@ -63,6 +65,20 @@ def test_verify_detects_tampered_archive(tmp_path: Path) -> None:
         zf.writestr("lallite/run.sh", "echo hi\n")
         zf.writestr("../escape.md", "x")
     problems = pkg.verify(SKILL_DIR, archive)
-    assert any("non-markdown entry" in p for p in problems)
+    assert any("unexpected entry" in p for p in problems)
     assert any("unsafe path" in p for p in problems)
     assert any("!= source" in p for p in problems)
+
+
+def test_full_archive_carries_the_companion_wheel(tmp_path: Path) -> None:
+    assert pkg.main(["--out", str(tmp_path), "--with-companion"]) == 0
+    archive = tmp_path / "lallite-skill-full-0.1.0.zip"
+    with zipfile.ZipFile(archive) as zf:
+        names = zf.namelist()
+        wheel = [n for n in names if n.startswith("lallite/assets/")]
+        assert wheel == ["lallite/assets/lallite-0.1.0-py3-none-any.whl"]
+        import io
+        inner = zipfile.ZipFile(io.BytesIO(zf.read(wheel[0]))).namelist()
+    assert "lallite/core/migrations/0001_initial.sql" in inner
+    assert not [n for n in inner if n.startswith("tests/")]
+    assert archive.stat().st_size <= pkg.MAX_FULL_BYTES

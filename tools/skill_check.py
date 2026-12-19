@@ -24,15 +24,35 @@ REQUIRED_REFERENCES = [
     "project-context.md",
     "research-workflow.md",
     "privacy.md",
+    "companion-setup.md",
+    "troubleshooting.md",
 ]
+REPO = Path(__file__).resolve().parents[1]
 
-# The skill is standalone: it must not depend on, or promise, a companion app,
-# an MCP server, a portable memory-file format, or any install.
-DEPENDENCY_RE = re.compile(
-    r"\bcompanion\b|\bMCP\b|mcp__|get_user_profile|search_memories|create_memory|update_memory|"
-    r"delete_memory|lallite-memory\.|pip install|pipx install|lallite (init|mcp|workspace|purge)",
-    re.IGNORECASE,
-)
+# Excluded features: the portable memory-file workflow (OPEN-17 not adopted), and installing the
+# companion from anywhere but the wheel bundled in assets/ (it is not published on PyPI).
+EXCLUDED_RE = re.compile(r"lallite-memory\.|memory-file|(pipx?|uv pip) install\s+[\"']?lallite\b", re.IGNORECASE)
+
+# Local administrative commands only the user may run (L11, D4, D5).
+ADMIN_COMMAND_RE = re.compile(r"lallite\s+(--data-dir\s+\S+\s+)?(workspace\s+(grant|deny|revoke)|purge|"
+                              r"memory\s+(restore|reinstate)|entity\s+(restore|merge|delete)|import\b|"
+                              r"backup\s+restore)")
+USER_FRAMING_RE = re.compile(r"\b(user|users|user's|you|your)\b", re.IGNORECASE)
+TOOL_TOKEN_RE = re.compile(r"`([a-z]+(?:_[a-z]+)+)`")
+ERROR_CODE_RE = re.compile(r"`([A-Z][A-Z_]{3,})`")
+ENV_VARS = {"LALLITE_HOME"}
+
+
+def companion_tools() -> tuple[str, ...]:
+    text = (REPO / "src" / "lallite" / "core" / "app.py").read_text(encoding="utf-8")
+    block = re.search(r"TOOLS = \((.*?)\)", text, re.S).group(1)
+    return tuple(re.findall(r'"([a-z_]+)"', block))
+
+
+def companion_error_codes() -> set[str]:
+    text = (REPO / "src" / "lallite" / "core" / "errors.py").read_text(encoding="utf-8")
+    block = re.search(r"CODES = \{(.*?)\}", text, re.S).group(1)
+    return set(re.findall(r'"([A-Z_]+)"', block))
 
 # Generic personal-data patterns. Real names are checked via an optional,
 # uncommitted deny-list file named by $LALLITE_PRIVATE_DENYLIST.
@@ -58,7 +78,8 @@ class SkillFiles:
         files = cls(root=root)
         for path in sorted(root.rglob("*")):
             if path.is_file():
-                files.texts[path.relative_to(root).as_posix()] = path.read_text(encoding="utf-8")
+                rel = path.relative_to(root).as_posix()
+                files.texts[rel] = "" if rel.endswith(".whl") else path.read_text(encoding="utf-8")
         return files
 
     @property
@@ -96,7 +117,8 @@ def count_sentences(text: str) -> int:
 def check_structure(files: SkillFiles) -> list[str]:
     problems = []
     allowed = {"SKILL.md"} | {f"references/{n}" for n in REQUIRED_REFERENCES}
-    problems += [f"unexpected file in skill: {rel}" for rel in files.texts if rel not in allowed]
+    problems += [f"unexpected file in skill: {rel}" for rel in files.texts
+                 if rel not in allowed and not re.fullmatch(r"assets/lallite-[0-9.]+-py3-none-any\.whl", rel)]
     problems += [f"missing file: {rel}" for rel in sorted(allowed) if rel not in files.texts]
     if os.name != "nt":
         for path in files.root.rglob("*"):
@@ -166,13 +188,49 @@ def check_rules(files: SkillFiles) -> list[str]:
     return problems
 
 
-def check_standalone(files: SkillFiles) -> list[str]:
+def check_excluded(files: SkillFiles) -> list[str]:
     problems = []
     for rel, text in files.texts.items():
         for lineno, line in enumerate(text.splitlines(), 1):
-            m = DEPENDENCY_RE.search(line)
+            m = EXCLUDED_RE.search(line)
             if m:
-                problems.append(f"{rel}:{lineno}: refers to a dependency the skill must not need ({m.group(0)!r})")
+                problems.append(f"{rel}:{lineno}: excluded feature or install source ({m.group(0)!r})")
+    return problems
+
+
+def check_tools_and_errors(files: SkillFiles) -> list[str]:
+    problems = []
+    tools = set(companion_tools())
+    prefixes = {"get", "search", "create", "update", "delete", "list", "request", "pause", "export", "import",
+                "resume", "restore", "purge", "grant"}
+    mentioned = {t for t in TOOL_TOKEN_RE.findall("\n".join(files.texts.values())) if t.split("_")[0] in prefixes}
+    if mentioned - tools:
+        problems.append(f"tool names not in the companion: {sorted(mentioned - tools)}")
+    missing = tools - set(TOOL_TOKEN_RE.findall(files.skill_md))
+    if missing:
+        problems.append(f"SKILL.md quick reference lacks tools: {sorted(missing)}")
+    codes = companion_error_codes()
+    documented = set(ERROR_CODE_RE.findall(files.texts.get("references/troubleshooting.md", "")))
+    if codes - documented:
+        problems.append(f"troubleshooting.md lacks error codes: {sorted(codes - documented)}")
+    used = set(ERROR_CODE_RE.findall("\n".join(files.texts.values()))) - ENV_VARS
+    stray = {c for c in used if "_" in c and c not in codes}
+    if stray:
+        problems.append(f"error codes the companion doesn't have: {sorted(stray)}")
+    return problems
+
+
+def check_controls(files: SkillFiles) -> list[str]:
+    """Admin commands may appear only as the user's action: on a line or under a heading that says so."""
+    problems = []
+    for rel, text in files.texts.items():
+        heading = ""
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if line.startswith("#"):
+                heading = line
+            if ADMIN_COMMAND_RE.search(line) and not (USER_FRAMING_RE.search(line) or
+                                                      USER_FRAMING_RE.search(heading)):
+                problems.append(f"{rel}:{lineno}: admin command not framed as the user's action")
     return problems
 
 
@@ -208,8 +266,8 @@ def check_personal_data(files: SkillFiles, denylist: list[str] | None = None) ->
     return problems
 
 
-CHECKS = (check_structure, check_frontmatter, check_references, check_rules,
-          check_standalone, check_json_examples, check_personal_data)
+CHECKS = (check_structure, check_frontmatter, check_references, check_rules, check_excluded,
+          check_tools_and_errors, check_controls, check_json_examples, check_personal_data)
 
 
 def check_skill(root: Path) -> list[str]:

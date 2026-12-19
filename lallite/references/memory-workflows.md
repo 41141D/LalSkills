@@ -34,6 +34,16 @@ When in doubt, don't keep it. The user can always tell you again; a wrong or unw
 
 ## Entry format
 
+In companion mode, `create_memory` stores these fields for you (`origin`, `confidence`, `key`, `evidence`):
+
+```json
+{"content": "Prefers concise answers without preamble.", "kind": "preference",
+ "origin": "user_stated", "key": "pref.answer_length",
+ "evidence": [{"source_type": "conversation", "excerpt": "please skip the intro"}]}
+```
+
+`kind` is one of `fact`, `preference`, `goal`, `constraint`, `event`, `note`. For an inference from a project file, add a `file` evidence item (`project_id`, `rel_path`, a short exact `excerpt`); the companion checks the excerpt is really in the file.
+
 When your host stores free text (a memory tool, a notes or instructions file), write one entry per line so entries stay easy to find, correct and remove:
 
 ```
@@ -58,10 +68,10 @@ If the host has its own structure (fields, categories), use it, and keep the sta
 
 ## Write
 
-1. **Look first** for an existing entry on the topic (same key or subject).
-2. **Decide:** already there → leave it. Changed → update it (§Corrections). New → add it.
+1. **Look first** for an existing entry on the topic (same key or subject); in companion mode, `search_memories` with a `query` or `key_prefix`.
+2. **Decide:** already there → leave it (the companion also merges exact duplicates). Changed → update it (§Corrections). New → add it.
 3. **Write** using the entry format above, or the host's own structure.
-4. **Confirm truthfully** (L1), in one line, only after the host confirms the write.
+4. **Confirm truthfully** (L1), in one line, only after the write is confirmed.
 
 ## Inferences
 
@@ -79,12 +89,14 @@ Confidence guide:
 
 ## Corrections
 
-| User says | Meaning | What you do |
-|---|---|---|
-| "Actually I moved to Go for that service" | It **changed** | Replace the entry's text and date; if the change itself matters later, add "(previously Python, until 2026-11)" |
-| "That's wrong, I never said that" | It was an **error** | Remove the entry; don't replace it with another guess |
-| "I'm not sure about that anymore" | Less certain | Lower its confidence, or ask what's true now |
-| "Don't keep that" | Remove from use | §Forgetting |
+| User says | Meaning | Companion | Host memory |
+|---|---|---|---|
+| "Actually I moved to Go for that service" | It **changed** | `update_memory` `operation: "edit"` with the new `content`/`value`, `origin: "user_stated"`, `reason` (history is kept) | Replace the entry's text and date; add "(previously Python, until 2026-11)" if the change matters |
+| "That's wrong, I never said that" | It was an **error** | `update_memory` `operation: "retract"` with `reason` | Remove the entry; don't replace it with a guess |
+| "I'm not sure about that anymore" | Less certain | `update_memory` `edit` with only `confidence` (no `origin`) | Lower its confidence, or ask what's true now |
+| "Don't keep that" | Remove from use | §Forgetting | §Forgetting |
+
+In companion mode, pass the `expected_version` of the memory you just read; on `VERSION_CONFLICT`, re-read once and retry.
 
 Corrections take effect immediately in the conversation, whatever the mode.
 
@@ -94,6 +106,7 @@ Applies L8.
 
 | Mode | What you can do | What to tell the user |
 |---|---|---|
+| Companion | `delete_memory` (soft delete; hidden from agents) | "Deleted; it won't be used. It can be restored, or removed permanently with `lallite purge` on your computer." |
 | Host memory | Delete or edit the entry using the host's feature | What was removed, and anything you can't remove (for example earlier conversation history the host keeps) |
 | Session-only | Stop using it for the rest of the conversation | "I won't use that again in this conversation. Nothing was stored beyond it." |
 

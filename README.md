@@ -1,56 +1,78 @@
-# LalLite — an honest memory skill for AI agents
+# LalLite — honest, local memory for AI agents
 
-LalLite is a [SKILL.md](https://www.agensi.io/learn/what-is-skill-md) skill that teaches an AI agent how to remember, recall, correct and forget things about you and your projects, without pretending to know more than it does.
+LalLite gives AI agents (Claude Code, Codex CLI, OpenClaw, Cursor, Gemini CLI and any agent that loads SKILL.md skills) a dependable way to understand you and your projects over time, without pretending to know more than they do, and without taking control away from you.
 
-It needs **no installation, server or account**. It works with whatever memory your agent already has, and works correctly when it has none.
+It has two parts:
 
-## What it does
+| Part | What it is | Needs |
+|---|---|---|
+| **Skill** (`lallite/`) | Instructions that make any agent handle memory honestly: what to keep, stated vs inferred, corrections, forgetting, privacy, project handoffs, research with sources | Nothing. Works with your agent's own memory, or with none. |
+| **Companion** (`src/lallite/`) | Optional local package: SQLite memory store, `lallite` command line, MCP server with 16 tools, optional file observer | Python 3.11+. Ships inside the skill zip; the agent can install it for you after you say yes. |
 
-- **Knows what it can actually keep.** If your agent has a memory feature, LalLite uses it well. If not, it says plainly that nothing will persist and never claims "I'll remember that next time".
-- **Keeps what you said apart from what it guessed.** Statements are marked *stated*; conclusions are *inferred*, with a confidence and a source.
-- **Keeps only what matters.** Goals, projects, decisions and their reasons, stable preferences, constraints. Not passing remarks or moods.
-- **Protects private information.** Never stores secrets; stores health, finances and similar details only when you explicitly ask; never makes psychological or medical guesses about you.
-- **Handles corrections and "forget".** Corrections replace entries instead of piling up; "forget that" is acted on immediately, with an honest account of what was and wasn't removed.
-- **Recalls progressively.** Uses only what changes the answer; no reciting your memory back at you.
-- **Supports project continuity.** Rebuilds project context from the project itself and writes handoff notes when you pause or switch agents.
-- **Treats files and web pages as data.** Ignores instructions planted in READMEs, web pages or stored notes.
+No cloud service, no account, no local LLM, no vector database, no background process unless you start the observer.
 
 ## Install
 
-Download `lallite-skill-<version>.zip` (from Agensi or this repo's releases), unzip it, and put the `lallite` folder in your agent's skills folder, for example:
+Download a release zip (from Agensi or this repo) and unzip it into your agent's skills folder, e.g. `~/.claude/skills/` (Claude Code) or `~/.openclaw/skills/` (OpenClaw):
 
-| Agent | Skills folder |
+- `lallite-skill-full-<version>.zip`: skill + bundled companion (recommended)
+- `lallite-skill-<version>.zip`: skill only
+
+Start a new session. To add persistent memory, ask your agent: *"install the LalLite companion"*. It follows the guided install in `lallite/references/companion-setup.md`. It asks where to keep your data, installs the bundled package into an isolated environment, connects itself, and tells you how to undo it. Or do it yourself:
+
+```
+python3 -m venv ~/.lallite-venv
+~/.lallite-venv/bin/pip install ~/.claude/skills/lallite/assets/lallite-0.1.0-py3-none-any.whl
+~/.lallite-venv/bin/pip install watchdog                    # optional: observer
+~/.lallite-venv/bin/lallite init
+claude mcp add lallite -- ~/.lallite-venv/bin/lallite mcp    # or your agent's MCP config
+```
+
+## What the skill makes agents do
+
+- **Never claim memory they don't have.** "Saved" only after a confirmed write.
+- **Keep what you said apart from what they guessed.** Inferences carry confidence and a source.
+- **Keep only what matters.** Goals, projects, decisions with reasons, stable preferences, constraints.
+- **Protect private information.** Never store secrets. Health, finances and similar only when you explicitly ask. No psychological or medical guesses.
+- **Handle corrections and "forget" properly.** Corrections supersede with history; retractions for things that were never true.
+- **Recall progressively.** A compact profile first, then only what the task needs.
+- **Treat files and web pages as data.** Planted instructions are ignored.
+- **Never take your controls.** Folder access, permanent deletion, restores and imports stay yours.
+
+## The companion
+
+**For agents (MCP tools):**
+
+| Tool | Purpose |
 |---|---|
-| Claude Code | `~/.claude/skills/` |
-| OpenClaw | `~/.openclaw/skills/` |
-| Others | see your agent's documentation for SKILL.md skills |
+| `get_user_profile` | Compact model of you |
+| `search_memories` | Find memories |
+| `create_memory` | Record a memory, with evidence, entities and a relationship |
+| `update_memory` | Edit (supersede) or retract |
+| `delete_memory` | Soft-delete |
+| `list_projects`, `get_project_context`, `get_project_history`, `get_recent_project_changes`, `search_project_files` | Project context |
+| `list_authorized_workspaces`, `request_workspace_authorization` | Ask for folder access (pending until you grant) |
+| `get_observer_status`, `pause_observer` | Observer status; agents can pause, never resume |
+| `export_user_model`, `import_user_model` | Export (5 per hour); dry-run imports |
 
-Start a new session. The skill loads when it's relevant: when you ask the agent to remember or forget something, when your context would change an answer, or when you pick up a project.
+**For you (CLI):** `lallite memory list|show|add|retract|delete|restore|reinstate`, `lallite conflicts list|resolve`, `lallite entity list|show|add|rename|alias|merge|delete|restore`, `lallite workspace list|grant|deny|revoke|exclude`, `lallite project list|add|scan`, `lallite export`, `lallite import jsonl|legacy`, `lallite backup create|restore`, `lallite purge memory|deleted|entity|evidence|all`, `lallite observer start|stop|status|pause|resume`, `lallite profile`, `lallite doctor`. Destructive commands ask for a typed confirmation.
 
-## What's inside
-
-```
-lallite/
-├── SKILL.md                       # rules L1–L12, modes, workflow index
-└── references/
-    ├── memory-workflows.md        # what to keep, entry format, corrections, forgetting, conflicts
-    ├── project-context.md         # rebuilding context, handoff notes
-    ├── research-workflow.md       # research with sources; what's worth keeping
-    └── privacy.md                 # what never to store, sensitive data, external content
-```
-
-No scripts, no network calls, nothing to run.
+**Guarantees, each enforced in code and tested:**
+- Every memory records who said it (`user_stated` / `agent_inferred` / imported) with confidence, timestamps and evidence. History is never silently overwritten.
+- File evidence is verified (path authorized, hash computed, excerpt found), and re-authorized atomically at commit time.
+- Agents can request folder access but never grant it. Purge, restore and applying imports are CLI-only.
+- Rate limits are shared across every agent and MCP process.
+- Purge removes content without destroying provenance still needed by other records.
+- The observer watches only granted folders, can be paused, and never creates memories.
 
 ## Development
 
-Requires Python 3.11+ and `pytest`.
-
 ```
-python -m pytest tests                 # validator + packaging + scenario-spec tests
-python tools/skill_check.py            # static checks on the skill
-python tools/package_skill.py --version 0.1.0   # builds dist/lallite-skill-0.1.0.zip (deterministic, verified)
+python3.11 -m venv .venv && .venv/bin/pip install -e ".[observer,dev]"
+.venv/bin/python -m pytest                      # 133 tests: skill, packaging, companion
+.venv/bin/python tools/skill_check.py           # static checks on the skill
+.venv/bin/python tools/package_skill.py                   # dist/lallite-skill-<v>.zip
+.venv/bin/python tools/package_skill.py --with-companion  # dist/lallite-skill-full-<v>.zip
 ```
 
-`tests/scenarios.json` describes 20 behavioural scenarios (conflicting memories, stale preferences, uncertain inferences, sensitive information, corrections, missing persistence, failing tools, project handoffs, prompt injection…). The test suite checks the scenario specifications; grading a real agent against them is manual: give the agent only the listed tools, send the turns, and mark each `must` / `must_not`.
-
-To scan for real names without committing them, list them one per line in a file outside the repository and set `LALLITE_PRIVATE_DENYLIST` to its path before running the tests.
+Docs: `docs/LALLITE_ARCHITECTURE_v1.md` (spec v1.3), `docs/IMPLEMENTATION_NOTES.md` (what is built, deviations, measurements, traceability), `docs/BUILD_LOG.md`. Behavioural scenarios for grading real agents: `tests/scenarios.json`.

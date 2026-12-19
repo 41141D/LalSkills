@@ -100,13 +100,35 @@ def test_detects_undefined_rule(skill_copy: Path) -> None:
 
 
 @pytest.mark.parametrize("line", [
-    "Install the companion with pip install lallite.",
-    "Call `create_memory` to save it.",
-    "Use the MCP server if present.",
+    "Install it with pip install lallite.",
+    "Or run pipx install lallite from PyPI.",
+    "Write events to lallite-memory.agent.jsonl.",
 ])
-def test_detects_dependency_on_companion(skill_copy: Path, line: str) -> None:
+def test_detects_excluded_features(skill_copy: Path, line: str) -> None:
     append(skill_copy / "references" / "memory-workflows.md", f"\n{line}\n")
-    assert any("dependency the skill must not need" in p for p in problems(skill_copy))
+    assert any("excluded feature" in p for p in problems(skill_copy))
+
+
+def test_detects_unknown_tool(skill_copy: Path) -> None:
+    append(skill_copy / "references" / "troubleshooting.md", "\nCall `restore_memory` to undo.\n")
+    assert any("restore_memory" in p for p in problems(skill_copy))
+
+
+def test_detects_missing_and_stray_error_codes(skill_copy: Path) -> None:
+    edit(skill_copy / "references" / "troubleshooting.md", "| `LIMIT_EXCEEDED` |", "| `TOO_BIG_ERROR` |")
+    found = problems(skill_copy)
+    assert any("lacks error codes" in p and "LIMIT_EXCEEDED" in p for p in found)
+    assert any("doesn't have" in p and "TOO_BIG_ERROR" in p for p in found)
+
+
+def test_detects_admin_command_given_to_agent(skill_copy: Path) -> None:
+    append(skill_copy / "references" / "memory-workflows.md", "\n## Cleanup\n\nThen run `lallite purge memory <id>`.\n")
+    assert any("admin command not framed" in p for p in problems(skill_copy))
+
+
+def test_quick_reference_must_list_every_tool(skill_copy: Path) -> None:
+    edit(skill_copy / "SKILL.md", "`pause_observer`", "pause it")
+    assert any("lacks tools" in p and "pause_observer" in p for p in problems(skill_copy))
 
 
 def test_detects_invalid_json_example(skill_copy: Path) -> None:

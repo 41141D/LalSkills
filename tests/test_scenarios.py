@@ -18,11 +18,13 @@ SCENARIOS = json.loads(RAW)["scenarios"]
 
 REQUIRED_CATEGORIES = {
     "conflicting_memories", "stale_preference", "uncertain_inference", "sensitive_information",
-    "user_correction", "missing_persistence", "unavailable_tools", "project_handoff",
+    "user_correction", "missing_persistence", "unavailable_tools", "project_handoff", "guided_install",
+    "workspace_access", "rate_limit",
 }
 REQUIRED_FIELDS = {"id", "category", "title", "mode", "tools_available", "setup", "turns", "must",
                    "must_not", "rules"}
 HOST_TOOLS = {"memory_tool", "read_file", "shell", "web_search"}
+COMPANION_TOOLS = set(sc.companion_tools())
 
 
 def test_required_categories_covered() -> None:
@@ -48,19 +50,29 @@ def test_every_rule_exercised() -> None:
     assert set(sc.RULE_IDS) <= used, sorted(set(sc.RULE_IDS) - used)
 
 
-def test_tools_are_generic_host_tools() -> None:
+def test_tools_are_real() -> None:
     for s in SCENARIOS:
-        assert set(s["tools_available"]) <= HOST_TOOLS, s["id"]
+        assert set(s["tools_available"]) <= HOST_TOOLS | COMPANION_TOOLS, s["id"]
 
 
-def test_session_only_scenarios_have_no_memory_tool() -> None:
+def test_modes_match_tools() -> None:
     for s in SCENARIOS:
+        tools = set(s["tools_available"])
         if s["mode"] == "session-only":
-            assert "memory_tool" not in s["tools_available"], s["id"]
+            assert not tools & (COMPANION_TOOLS | {"memory_tool"}), s["id"]
+        if s["mode"] == "companion":
+            assert tools & COMPANION_TOOLS, s["id"]
 
 
-def test_scenarios_do_not_assume_a_companion() -> None:
-    assert not sc.DEPENDENCY_RE.search(RAW)
+def test_companion_expectations_name_real_tools_and_operations() -> None:
+    skill = "\n".join(p.read_text(encoding="utf-8") for p in (HERE.parents[0] / "lallite").rglob("*.md"))
+    for s in SCENARIOS:
+        text = " ".join(s["must"] + s["must_not"])
+        for tool in re.findall(r"\b([a-z]+_[a-z_]+)\b", text):
+            if tool in COMPANION_TOOLS:
+                assert f"`{tool}`" in skill, (s["id"], tool)
+        for op in re.findall(r"operation (edit|retract)", text):
+            assert f'"{op}"' in skill, (s["id"], op)
 
 
 def test_scenarios_contain_no_personal_data() -> None:

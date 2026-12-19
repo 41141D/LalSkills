@@ -498,8 +498,20 @@ class Memories:
                 else:
                     consolidation["conflicts"].append(self._open_conflict(c, "contradiction", o["id"], mid, "R5"))
             return
-        for o in c.execute("SELECT id, content FROM memories WHERE subject_id=? AND kind=? AND status='active' "
-                           "AND id<>?", (subject, f["kind"], mid)).fetchall():
+        if self.s.fts_available:
+            # candidates via the full-text index (top 20 by bm25), so this stays fast at scale
+            terms = list(dict.fromkeys(re.findall(r"\w+", f["content"])))[:30]
+            if not terms:
+                return
+            candidates = c.execute(
+                "SELECT m.id, m.content FROM memories_fts JOIN memories m ON m.seq = memories_fts.rowid "
+                "WHERE memories_fts MATCH ? AND m.subject_id=? AND m.kind=? AND m.status='active' AND m.id<>? "
+                "ORDER BY bm25(memories_fts) LIMIT 20",
+                (" OR ".join(f'"{w}"' for w in terms), subject, f["kind"], mid)).fetchall()
+        else:
+            candidates = c.execute("SELECT id, content FROM memories WHERE subject_id=? AND kind=? AND "
+                                   "status='active' AND id<>?", (subject, f["kind"], mid)).fetchall()
+        for o in candidates:
             if o["id"] not in skip and jaccard(o["content"], f["content"]) >= NEAR_DUP:
                 consolidation["conflicts"].append(self._open_conflict(c, "duplicate_candidate", o["id"], mid, "R6"))
 
