@@ -1,4 +1,4 @@
-# Implementation notes — LalLite 0.1.0
+# Implementation notes — LalLite 0.1.1
 
 Status of the implementation against `docs/LALLITE_ARCHITECTURE_v1.md` (v1.3). Proposed defaults (P-items) are used as provisional defaults, and OPEN items use their stated interim behaviour. **None has been converted into an owner decision.**
 
@@ -47,9 +47,11 @@ The owner asked for the skill and the full companion, publishable on Agensi, wit
 | 7 | Purging a memory removes its open conflict rows | Conflicts reference content that no longer exists. |
 | 8 | `lallite workspace grant <folder>` also registers the folder as a project and scans it (opt out with `--no-project`) | Saves a step; the grant itself is still explicit and confirmed. |
 | 9 | Distribution of the companion inside the skill's `assets/` | Owner request (see above). |
+| 10 | Secret refusal in core (`core/secrets.py`) | Not in the spec. Added in 0.1.1 as defence in depth for L5 after testing showed the companion relied on the agent alone. Patterns are specific to keep false positives rare (`tests/companion/test_secrets.py`). |
 
 ## Not implemented / limitations
 
+- **Agensi delivery:** loading the skill through Agensi's agent connector returns the markdown files but not `assets/` (binary files are not served to agents). The guided install therefore needs the zip downloaded from the Agensi page, or a public copy of the wheel.
 - **No real-agent evaluation yet.** `tests/scenarios.json` (26 scenarios) has not been graded against live hosts.
 - **Windows:** the code is written to be cross-platform (paths, `msvcrt` lock, detached observer flags), but **no tests have been run on Windows or macOS**. CI configuration is not included (OPEN-19).
 - **Observer autostart** (OPEN-5) and **encryption at rest** (OPEN-14): not provided.

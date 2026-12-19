@@ -10,7 +10,7 @@
 
 | Code | What it means | What you do |
 |---|---|---|
-| `INVALID_INPUT` | A field is missing or wrong (`details.field`) | Fix that field and retry once. If `details.candidates` lists entities, ask the user which one they mean. |
+| `INVALID_INPUT` | A field is missing or wrong (`details.field`) | Fix that field and retry once. If `details.candidates` lists entities, ask the user which one they mean. If `details.reason` is `looks_like_secret`, don't retry or rephrase: credentials are never stored (L5). |
 | `NOT_FOUND` | The ID doesn't exist or was purged | Search again; don't recreate deleted information unless the user asks. |
 | `INVALID_STATE` | Not allowed in the record's current state (e.g. retracting a superseded memory) | Re-read it and act on the current version. |
 | `VERSION_CONFLICT` | Someone else changed the memory | Re-read, re-decide, retry once. |

@@ -11,6 +11,7 @@ from typing import Any
 
 from . import evidence as ev
 from .errors import LalLiteError, invalid
+from .secrets import refuse_secrets
 from .security import Permissions, check_rate
 from .store import Store
 from .util import content_hash, dumps, is_id, jaccard, new_id, normalize
@@ -183,6 +184,7 @@ class Memories:
             if not isinstance(c, str) or not 1 <= len(c.strip()) or len(c) > 2000:
                 raise invalid("content", "must be 1-2000 characters")
             out["content"] = c.strip()
+            refuse_secrets("content", out["content"])
         if "kind" in a or for_create:
             if a.get("kind") not in KINDS:
                 raise invalid("kind", f"must be one of {', '.join(KINDS)}")
@@ -200,6 +202,7 @@ class Memories:
                 raise invalid("value", "must be JSON-serialisable") from None
             if len(encoded.encode()) > 2000:
                 raise invalid("value", "at most 2000 bytes when serialised")
+            refuse_secrets("value", encoded)
             out["value_json"] = encoded if a["value"] is not None else None
         if "sensitivity" in a:
             if a["sensitivity"] not in ("normal", "sensitive"):

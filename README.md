@@ -22,7 +22,7 @@ Start a new session. To add persistent memory, ask your agent: *"install the Lal
 
 ```
 python3 -m venv ~/.lallite-venv
-~/.lallite-venv/bin/pip install ~/.claude/skills/lallite/assets/lallite-0.1.0-py3-none-any.whl
+~/.lallite-venv/bin/pip install ~/.claude/skills/lallite/assets/lallite-0.1.1-py3-none-any.whl
 ~/.lallite-venv/bin/pip install watchdog                    # optional: observer
 ~/.lallite-venv/bin/lallite init
 claude mcp add lallite -- ~/.lallite-venv/bin/lallite mcp    # or your agent's MCP config

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 — 2026-12-19
+
+- Companion refuses text that looks like a credential (API keys and tokens, private keys, password assignments, card numbers) in memory content, values and evidence excerpts: `INVALID_INPUT` with `reason: looks_like_secret`. Defence in depth for skill rule L5; found by testing the published skill.
+
 ## 0.1.0 (companion) — 2026-12-19
 
 Local companion: SQLite store, `lallite` CLI, MCP server with 16 tools, optional observer, JSONL export/import, legacy import. Skill gains companion mode and a guided install. Two release zips: `lallite-skill-full` (with the bundled companion) and `lallite-skill` (text only).

@@ -15,7 +15,7 @@ Suggested wording:
 Do this **only after the user says yes**, and only if you have a shell. Run each step, check its output, and stop at the first failure, telling the user what failed. Don't improvise other system changes (L11).
 
 1. **Check Python.** `python3 --version` (on Windows, `py -3 --version`). It must be 3.11 or newer. If not, stop and tell the user they need Python 3.11+ first.
-2. **Find the package.** It is in the `assets/` folder next to this skill's `SKILL.md`, e.g. `~/.claude/skills/lallite/assets/lallite-0.1.0-py3-none-any.whl`. Use the exact path; don't download anything.
+2. **Find the package.** It is in the `assets/` folder next to this skill's `SKILL.md`, e.g. `~/.claude/skills/lallite/assets/lallite-0.1.1-py3-none-any.whl`. Use the exact path; don't download anything.
 3. **Ask where to keep the data** (one question). Suggest the default (`~/.local/share/lallite` on Linux, `~/Library/Application Support/LalLite` on macOS, `%LOCALAPPDATA%\LalLite` on Windows) and accept any folder the user names, for example one on a drive with more space. Call it `<data>`.
 4. **Ask whether they want the observer** (optional; it watches project folders the user grants, only while they run it). Default: no.
 5. **Install into an isolated environment:**

@@ -90,4 +90,4 @@ def test_cli_destructive_commands_need_confirmation(tmp_path, capsys):
 def test_cli_entry_point_and_version():
     out = subprocess.run([sys.executable, "-m", "lallite", "--version"], capture_output=True, text=True,
                          env={**os.environ, "PYTHONPATH": str(SRC)})
-    assert out.stdout.strip() == "lallite 0.1.0"
+    assert out.stdout.strip() == "lallite 0.1.1"

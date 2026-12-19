@@ -58,6 +58,8 @@ def _clean_excerpt(value: Any, where: str) -> str | None:
         return None
     if not isinstance(value, str) or not 1 <= len(value) <= 500:
         raise invalid(where, "excerpt must be 1-500 characters")
+    from .secrets import refuse_secrets
+    refuse_secrets(f"{where}.excerpt", value)
     return value
 
 
