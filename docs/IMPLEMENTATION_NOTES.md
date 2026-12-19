@@ -1,4 +1,4 @@
-# Implementation notes — LalLite 0.1.1
+# Implementation notes — LalLite 0.1.2
 
 Status of the implementation against `docs/LALLITE_ARCHITECTURE_v1.md` (v1.3). Proposed defaults (P-items) are used as provisional defaults, and OPEN items use their stated interim behaviour. **None has been converted into an owner decision.**
 
@@ -51,7 +51,7 @@ The owner asked for the skill and the full companion, publishable on Agensi, wit
 
 ## Not implemented / limitations
 
-- **Agensi delivery:** loading the skill through Agensi's agent connector returns the markdown files but not `assets/` (binary files are not served to agents). The guided install therefore needs the zip downloaded from the Agensi page, or a public copy of the wheel.
+- **Agensi delivery:** loading the skill through Agensi's agent connector returns the markdown files but not `assets/` (binary files are not served to agents). Since 0.1.2 the guided install falls back to the public wheel in `release/<version>/` with a pinned SHA-256.
 - **No real-agent evaluation yet.** `tests/scenarios.json` (26 scenarios) has not been graded against live hosts.
 - **Windows:** the code is written to be cross-platform (paths, `msvcrt` lock, detached observer flags), but **no tests have been run on Windows or macOS**. CI configuration is not included (OPEN-19).
 - **Observer autostart** (OPEN-5) and **encryption at rest** (OPEN-14): not provided.

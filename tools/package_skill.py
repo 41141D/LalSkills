@@ -1,7 +1,7 @@
 """Build and verify the Agensi zips for the LalLite skill.
 
 Usage:
-    python tools/package_skill.py [--version 0.1.1] [--out dist] [--with-companion]
+    python tools/package_skill.py [--version 0.1.2] [--out dist] [--with-companion]
 
 Produces ``lallite-skill-<version>.zip`` (text only), or with ``--with-companion``
 ``lallite-skill-full-<version>.zip``, which also carries the companion wheel in
@@ -88,7 +88,7 @@ def sha256(path: Path) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--version", default="0.1.1")
+    parser.add_argument("--version", default="0.1.2")
     parser.add_argument("--out", type=Path, default=REPO / "dist")
     parser.add_argument("--skill-dir", type=Path, default=REPO / SKILL_NAME)
     parser.add_argument("--with-companion", action="store_true")
